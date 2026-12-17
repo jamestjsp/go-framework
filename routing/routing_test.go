@@ -608,6 +608,35 @@ func TestStaticFilesAreServedAfterRoutesAndBeforeTheFallback(t *testing.T) {
 	client.Do(request).AssertSee("fallback")
 }
 
+func TestStaticFilesAreServedBeforeWildcardRoutes(t *testing.T) {
+	public := t.TempDir()
+	for name, content := range map[string]string{"index.html": "home", "robots.txt": "robots file", "favicon.ico": "icon file", "docs/guide.txt": "guide file"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(public, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(public, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	client := serve(t, func(route *routing.Router) {
+		route.Static(public)
+		route.Get("/robots.txt", say("robots route"))
+		route.Get("/docs/{page...}", say("docs", "page"))
+		route.Handle("/{path...}", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Write([]byte(r.Method + " catch-all " + r.PathValue("path")))
+		}))
+	})
+
+	client.Get("/").AssertSee("home")
+	client.Get("/favicon.ico").AssertOK().AssertSee("icon file")
+	client.Head("/favicon.ico").AssertOK().AssertHeader("Content-Length", "9")
+	client.Get("/docs/guide.txt").AssertSee("guide file")
+	client.Get("/docs/missing").AssertSee("docs page=missing")
+	client.Get("/missing.css").AssertSee("GET catch-all missing.css")
+	client.Get("/robots.txt").AssertSee("robots route")
+	client.Post("/favicon.ico", url.Values{}).AssertSee("POST catch-all favicon.ico")
+}
+
 func TestStandardHandlersMountAsRoutes(t *testing.T) {
 	client := serve(t, func(route *routing.Router) {
 		route.Middleware(tag("outer")).Handle("/metrics", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

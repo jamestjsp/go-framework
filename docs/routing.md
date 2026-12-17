@@ -722,7 +722,7 @@ New applications end `routes/web.go` with a fallback that returns `web.Abort(htt
 
 A fallback handles `GET` and `HEAD` requests. Any other request to an unknown path, such as a form posted to a page that doesn't exist, gets a `404` without running the fallback or its middleware. That way, a `POST` to a missing page gets a `404` rather than a `403` from CSRF protection. Under `/api`, that `404` is JSON too.
 
-Before a request reaches your fallback, Laravel serves a matching file from your application's `public` directory, if there is one. For example, a request for `/robots.txt` gets `public/robots.txt`.
+Before a request reaches your fallback, Laravel serves a matching file from your application's `public` directory, if there is one. For example, a request for `/robots.txt` gets `public/robots.txt`. A matching file also wins over a route that ends in a [wildcard parameter](#wildcard-parameters), such as `/{path...}`, so a catch-all route doesn't hide your public files, and the route's middleware doesn't run for the file. A route without a wildcard, such as `/robots.txt`, still wins over the file.
 
 <a name="form-method-spoofing"></a>
 ## Form method spoofing

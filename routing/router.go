@@ -239,8 +239,9 @@ func (rt *Router) Fallback(handler web.Handler) *Route {
 	return route
 }
 
-// Static configures dir as the public directory served for unmatched GET and
-// HEAD requests. Requests for a directory serve its index.html file.
+// Static configures dir as the public directory served for GET and HEAD
+// requests that match no route, or only a route ending in a wildcard, such
+// as /{path...}. Requests for a directory serve its index.html file.
 func (rt *Router) Static(dir string) {
 	rt.table.static = dir
 }

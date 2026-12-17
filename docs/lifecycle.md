@@ -66,7 +66,7 @@ If your application has a [health route](routing.md#the-health-route), such as `
 
 Next, the request passes through the global [middleware](middleware.md), which run on every request. They add security headers, reject hosts your application doesn't serve, answer CORS requests, and trim the strings in form input. They run before routing, so [method spoofing](routing.md#form-method-spoofing) can turn an HTML form's `POST` into the `PUT` or `DELETE` your route expects.
 
-Then the router finds the route that matches the request. If routes match the path but none of them accepts the request's method, the response is a `405`. If no route matches at all, Laravel serves the matching file from `public/`. If no file matches either, your [fallback route](routing.md#fallback-routes) handles the request, or the response is a `404`.
+Then the router finds the route that matches the request. If routes match the path but none of them accepts the request's method, the response is a `405`. If no route matches at all, Laravel serves the matching file from `public/`. If no file matches either, your [fallback route](routing.md#fallback-routes) handles the request, or the response is a `404`. A file in `public/` also wins over a route that ends in a [wildcard parameter](routing.md#wildcard-parameters), and the route's middleware doesn't run for the file.
 
 <a name="the-route"></a>
 ### The route

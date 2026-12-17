@@ -357,6 +357,13 @@ func (d *dispatcher) dispatch(r *web.Request) *web.Response {
 	for _, host := range hosts {
 		matched, methods := find(host.mux, r.Request)
 		if matched != nil {
+			// A public file wins over a wildcard route, as it does behind a web server for PHP.
+			if strings.HasSuffix(matched.route.uri, "...}") {
+				if res := d.file(r); res != nil {
+					return res
+				}
+			}
+
 			return host.serve(r, matched.handler)
 		}
 		if len(methods) > 0 {

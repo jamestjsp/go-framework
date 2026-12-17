@@ -10,6 +10,10 @@ Laravel now retries reads and writes once on a new connection if the database co
 
 Laravel also recognizes failover messages from PlanetScale and Vitess when the server returns a generic error code. MySQL errors about `--secure-file-priv` no longer trigger a retry.
 
+### Changed
+
+* For `GET` and `HEAD` requests, a file in `public/` now wins over a route that ends in a [wildcard parameter](docs/routing.md#wildcard-parameters), such as `/{path...}`, so a catch-all route no longer hides `/favicon.ico` or built assets. The route's middleware doesn't run for the file.
+
 ## [v0.4.0](https://github.com/laravel/go-framework/compare/v0.3.0...v0.4.0) - 2026-12-16
 
 ### Unique jobs
