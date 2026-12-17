@@ -364,7 +364,7 @@ func (d *DB) sqlitePath() (path string, memory bool) {
 	if path == ":memory:" {
 		return "", true
 	}
-	if !filepath.IsAbs(path) && d.basePath != "" {
+	if !filepath.IsAbs(path) && !strings.HasPrefix(path, "file:") && d.basePath != "" {
 		path = filepath.Join(d.basePath, path)
 	}
 

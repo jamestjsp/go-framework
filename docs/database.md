@@ -92,7 +92,7 @@ SQLite keeps the entire database in a single file with no separate server to run
 DATABASE_URL=sqlite:storage/database.sqlite
 ```
 
-The path is relative to your application's [base path](configuration.md#the-base-path), and a URL like `sqlite:///var/data/app.sqlite` holds an absolute path. Laravel creates the file on first use, provided its directory already exists, and turns on foreign key constraints so SQLite enforces them as the other databases do.
+The path is relative to your application's [base path](configuration.md#the-base-path), and a URL like `sqlite:///var/data/app.sqlite` holds an absolute path. A `?` starts the URL's parameters, so a file name can't hold one. For such a file, use a [`file:` URI](https://www.sqlite.org/uri.html) with an absolute path, such as `sqlite:file:/var/data/app%3F.sqlite`. Laravel creates the file on first use, provided its directory already exists, and turns on foreign key constraints so SQLite enforces them as the other databases do.
 
 <a name="defining-more-connections"></a>
 ### Defining more connections

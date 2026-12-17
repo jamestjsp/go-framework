@@ -69,7 +69,7 @@ func (driver) Open(cfg db.Config) (*sql.DB, db.Dialect, error) {
 	if !memory {
 		params.Add("_pragma", "journal_mode(wal)")
 	}
-	if !memory && !filepath.IsAbs(path) && cfg.BasePath != "" {
+	if !memory && !filepath.IsAbs(path) && !strings.HasPrefix(path, "file:") && cfg.BasePath != "" {
 		path = filepath.Join(cfg.BasePath, path)
 	}
 
