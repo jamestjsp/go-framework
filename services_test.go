@@ -2,6 +2,7 @@ package laravel_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -12,6 +13,8 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/console"
+	"go.laravel.com/db"
+	"go.laravel.com/db/sqlite"
 	"go.laravel.com/event"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/queue"
@@ -163,6 +166,47 @@ func TestParallelClientsReachTheirOwnServices(t *testing.T) {
 				t.Errorf("the services recorded %d calls, want the 61 that this client made", got)
 			}
 		})
+	}
+}
+
+// closingServices are services that query the database as they close.
+type closingServices struct {
+	app    *laravel.App
+	closes int
+	query  error
+}
+
+var errServicesClose = errors.New("the services failed to close")
+
+func (s *closingServices) Close() error {
+	s.closes++
+	_, s.query = db.Exec(s.app.Context(context.Background()), "select 1")
+
+	return errServicesClose
+}
+
+func TestClosingTheAppClosesItsServicesBeforeTheDatabase(t *testing.T) {
+	s := &closingServices{}
+	cfg := laraveltest.Config()
+	cfg.Database.URL = "sqlite::memory:"
+	app, err := laravel.New(laravel.Options{
+		Config:  cfg,
+		Drivers: []db.Driver{sqlite.Driver},
+		Services: func(_ *config.Env, app *laravel.App) any {
+			s.app = app
+
+			return s
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := app.Close(); !errors.Is(err, errServicesClose) {
+		t.Errorf("Close returned %v, want the services' error", err)
+	}
+	if s.closes != 1 || s.query != nil {
+		t.Errorf("Close closed the services %d times, and their query returned %v, want once and nil", s.closes, s.query)
 	}
 }
 

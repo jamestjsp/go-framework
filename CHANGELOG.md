@@ -10,6 +10,10 @@ Laravel now retries reads and writes once on a new connection if the database co
 
 Laravel also recognizes failover messages from PlanetScale and Vitess when the server returns a generic error code. MySQL errors about `--secure-file-priv` no longer trigger a retry.
 
+### Added
+
+* `App.Close` now closes your [services](docs/services.md#what-belongs-on-services) when `*Services` has a `Close() error` method, before it closes the database. `laravel.Run` closes the application after every command, so services that hold a connection or a file can release it. If you call that method yourself, remove the call.
+
 ## [v0.4.0](https://github.com/laravel/go-framework/compare/v0.3.0...v0.4.0) - 2026-12-16
 
 ### Unique jobs

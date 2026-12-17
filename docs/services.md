@@ -306,6 +306,8 @@ Every file inside `services/` is part of the same Go package (`package services`
 
 Add a field to `services.Services` when a value needs startup configuration, an external SDK or connection pool, a reusable `httpclient.Client`, or shared in-process state such as a buffered metrics writer.
 
+If a field holds a connection or a file of its own, add a `Close() error` method to `*Services` that closes it. Laravel calls the method when the application closes, before it closes the database, queue, and Redis connections.
+
 Stateless domain logic does not need a struct or a field on `Services`. Instead of creating a zero-field `OrderService` struct and registering it in `services.New`, write plain functions in a domain package such as `orders` that accept `ctx context.Context` as their first parameter. Those functions can query the database, dispatch events, and call `services.From(ctx)` directly:
 
 ```go

@@ -296,7 +296,8 @@ type Options struct {
 	// through [BuildServices] and expose it with [ServicesOf] (for example,
 	// services.From(r) in handlers or services.From(ctx) in jobs and
 	// commands). Tests build the same services from the test environment and
-	// can swap individual fields directly.
+	// can swap individual fields directly. If the value implements [io.Closer],
+	// [App.Close] closes it.
 	Services func(env *config.Env, app *App) any
 	// QueueConnections adds custom queue connections or replaces entries in
 	// [config.Queue.Connections] by name.
@@ -412,6 +413,7 @@ type App struct {
 	passwordRule rule.PasswordRule
 	users        map[reflect.Type]any
 	services     []any
+	ownServices  any
 	searcher     *search.Searcher
 
 	cipher    *crypt.Encrypter
@@ -681,7 +683,8 @@ func New(options Options) (*App, error) {
 	if options.Services != nil {
 		// The environment's problems before now stopped New above, so any
 		// problem now is a variable that the services read.
-		app.services = append(app.services, options.Services(env, app))
+		app.ownServices = options.Services(env, app)
+		app.services = append(app.services, app.ownServices)
 		if err := env.Err(); err != nil {
 			_ = app.Close()
 			return nil, err
@@ -736,8 +739,15 @@ func (a *App) Context(ctx context.Context) context.Context {
 // seconds for buffered Laravel Cloud log lines, and closes the application's
 // database pools, Redis clients, queue connections, and daily log files. It
 // returns any errors joined with [errors.Join].
+//
+// Before that, Close closes the [Options.Services] value if it implements
+// [io.Closer], so its Close method can still use the database.
 func (a *App) Close() error {
-	errs := []error{a.shutDownTracing(), a.db.Close(), a.queue.Close(), a.redis.Close()}
+	var errs []error
+	if closer, ok := a.ownServices.(io.Closer); ok {
+		errs = append(errs, closer.Close())
+	}
+	errs = append(errs, a.shutDownTracing(), a.db.Close(), a.queue.Close(), a.redis.Close())
 	for _, conn := range a.connections {
 		if conn != a.db {
 			errs = append(errs, conn.Close())
