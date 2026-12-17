@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sync"
 
 	"go.laravel.com/head"
 	"go.laravel.com/internal/reason"
@@ -186,11 +187,26 @@ type renderedView struct {
 	session *session.Session
 }
 
-func (v *renderedView) render(name string, data any) ([]byte, error) {
-	var html bytes.Buffer
-	err := v.views.Render(v.ctx, &html, name, data, v.fragments...)
+// renderBuffers holds buffers for renders to grow into. A render copies its
+// HTML out, since the response keeps the bytes after the buffer is reused.
+var renderBuffers = sync.Pool{New: func() any { return new(bytes.Buffer) }}
 
-	return html.Bytes(), err
+// maxPooledRender is the largest buffer that goes back to renderBuffers, so
+// one huge page doesn't stay in memory.
+const maxPooledRender = 1 << 20
+
+func (v *renderedView) render(name string, data any) ([]byte, error) {
+	html := renderBuffers.Get().(*bytes.Buffer)
+	err := v.views.Render(v.ctx, html, name, data, v.fragments...)
+	if html.Cap() > maxPooledRender {
+		return html.Bytes(), err
+	}
+	// Unlike bytes.Clone, append keeps the body of an empty render nil.
+	body := append([]byte(nil), html.Bytes()...)
+	html.Reset()
+	renderBuffers.Put(html)
+
+	return body, err
 }
 
 // ErrNoView is returned by [Request.Rerender] when the request did not render

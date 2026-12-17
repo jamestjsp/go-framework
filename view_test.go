@@ -284,6 +284,42 @@ func TestAFragmentRendersOnlyItself(t *testing.T) {
 	}
 }
 
+func TestEachResponseKeepsTheHTMLItsViewRendered(t *testing.T) {
+	bodies := map[string][]byte{}
+	keep := web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
+		res := next(r)
+		bodies[r.URL.Query().Get("word")] = res.Body
+		return res
+	})
+	client := laraveltest.New(t, laravel.Options{
+		Config: laraveltest.Config(),
+		Views:  fstest.MapFS{"words.html": {Data: []byte(`{{range 2000}}{{$}}{{end}}`)}},
+		Routes: laravel.Routes{Web: func(route *routing.Router, _ *config.Config) {
+			route.Get("/words", func(r *web.Request) *web.Response {
+				return web.View("words", r.URL.Query().Get("word"))
+			}).Middleware(keep)
+		}},
+	})
+
+	get := func(i int) {
+		word := fmt.Sprintf("word%02d", i)
+		client.Get("/words?word=" + word).AssertOK().AssertSee(strings.Repeat(word, 2000))
+	}
+	for i := range 20 {
+		get(i)
+	}
+
+	client.Get("/words").AssertOK()
+	if bodies[""] != nil {
+		t.Error("an empty render has a body that isn't nil")
+	}
+	for word, body := range bodies {
+		if string(body) != strings.Repeat(word, 2000) {
+			t.Errorf("the response for %s holds another render's HTML", word)
+		}
+	}
+}
+
 func TestAViewThatFailsIsAServerError(t *testing.T) {
 	client := laraveltest.New(t, viewApp(true))
 
