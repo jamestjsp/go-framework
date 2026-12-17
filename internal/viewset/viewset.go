@@ -112,12 +112,21 @@ func (s *Set) Render(ctx context.Context, w io.Writer, name string, data any, fr
 	defer func() {
 		// A helper called after its render ends finds no context.
 		pooled.scope.Context = nil
-		v.pool.Put(pooled)
+		v.mu.Lock()
+		v.free = append(v.free, pooled)
+		v.mu.Unlock()
 	}()
 	t := pooled.t
 	if s.options.Funcs != nil {
 		if funcs := s.options.Funcs(ctx); len(funcs) > 0 {
 			t.Funcs(funcs)
+			// An idle clone must not keep the render's context.
+			defer func() {
+				for name := range funcs {
+					funcs[name] = released
+				}
+				t.Funcs(funcs)
+			}()
 		}
 	}
 	if len(fragments) == 0 {
@@ -449,10 +458,13 @@ func (l library) closure(name string) []*file {
 }
 
 // A view is one HTML view's set, parsed and never executed, which renders
-// clone and then reuse.
+// clone and then reuse. Its free clones outlive garbage collections, unlike
+// a sync.Pool's, since html/template escapes a clone's whole set when it
+// first executes.
 type view struct {
 	pristine *template.Template
-	pool     sync.Pool
+	mu       sync.Mutex
+	free     []*clone
 }
 
 // A clone is a view's set ready to execute, with the framework's helpers
@@ -484,9 +496,15 @@ func (c *compiled) view(name string) (*view, error) {
 }
 
 func (s *Set) clone(v *view) *clone {
-	if c, ok := v.pool.Get().(*clone); ok {
+	v.mu.Lock()
+	if n := len(v.free); n > 0 {
+		c := v.free[n-1]
+		v.free = v.free[:n-1]
+		v.mu.Unlock()
+
 		return c
 	}
+	v.mu.Unlock()
 
 	// The pristine set is never executed, so it always clones.
 	t, _ := v.pristine.Clone()
@@ -527,4 +545,8 @@ func dict(pairs ...any) (map[string]any, error) {
 	}
 
 	return values, nil
+}
+
+func released(...any) (any, error) {
+	return nil, errors.New("view: the render that bound this function has ended")
 }
